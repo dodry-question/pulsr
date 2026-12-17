@@ -6,6 +6,7 @@
 $script:Esc = [char]27
 . (Join-Path $PSScriptRoot 'src\Pulsr.Themes.ps1')
 . (Join-Path $PSScriptRoot 'src\Pulsr.Config.ps1')
+. (Join-Path $PSScriptRoot 'src\Pulsr.Install.ps1')
 
 $script:PulsrUsage = @'
 pulsr [options]
@@ -58,6 +59,9 @@ Draws what the computer is playing as a ridge, in the terminal.
   -seconds N    quit after N seconds
   -stats        on quitting, print what the capture heard and how long the
                 frames took
+  -install      add this folder to your user PATH, so 'pulsr' starts it from
+                any new terminal
+  -uninstall    remove this folder from your user PATH again
 
 The settings to start with can be kept in %APPDATA%\pulsr\config (or
 $env:PULSR_CONFIG_DIR, $env:XDG_CONFIG_HOME\pulsr, ~\.config\pulsr), as
@@ -391,6 +395,7 @@ else {
 $fromConfig = $options.Gradient
 $options.Gradient = $null
 $themeChosen = $false
+$pathAction = $null
 $usageProblem = $null
 $showHelp = $false
 $argv = @($args)
@@ -403,6 +408,11 @@ while ($i -lt $argv.Count) {
     elseif ($arg -eq '-settle') { $options.Settle = $true }
     elseif ($arg -eq '-testtone') { $options.TestTone = $true }
     elseif ($arg -eq '-stats') { $options.Stats = $true }
+    elseif ($arg -eq '-install' -or $arg -eq '-uninstall') {
+        $action = $arg.Substring(1)
+        if ($null -ne $pathAction -and $pathAction -ne $action) { $usageProblem = '-install and -uninstall cannot be used together'; break }
+        $pathAction = $action
+    }
     elseif ($arg -eq '-h' -or $arg -eq '-help' -or $arg -eq '--help') { $showHelp = $true; break }
     elseif ($valueOptions -contains $arg) {
         if ($i -ge $argv.Count) { $usageProblem = "$arg needs a value"; break }
@@ -426,6 +436,9 @@ if ($showHelp -or $null -ne $usageProblem) {
     [Console]::Error.WriteLine($script:PulsrUsage)
     if ($null -ne $usageProblem -and $usageProblem -ne '') { exit 2 }
     exit 0
+}
+if ($null -ne $pathAction) {
+    exit (Invoke-PulsrPathCommand $pathAction $PSScriptRoot)
 }
 
 # ---------------------------------------------------------------------- run

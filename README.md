@@ -18,6 +18,8 @@ embedded C# audio/render engine.
   the original, and rasterises the terminal output.
 - **`src/Pulsr.Themes.ps1`** - the 24 built-in colour themes and theme files.
 - **`src/Pulsr.Config.ps1`** - settings, saved state and custom theme loading.
+- **`src/Pulsr.Install.ps1`** - the `-install` / `-uninstall` commands that add
+  and remove the folder from your user PATH.
 
 No Rust toolchain, no WSL and no external modules are needed.
 
@@ -52,6 +54,65 @@ Play some music and watch the ridge. Press `Q` to quit.
 .\pulsr.cmd -stats -seconds 10
 ```
 
+## Add to PATH: run `pulsr` from anywhere
+
+pulsr can add its folder to your **user PATH** itself. Run this once from the
+repository folder (no administrator rights needed):
+
+```powershell
+.\pulsr.cmd -install
+# or
+powershell -NoProfile -ExecutionPolicy Bypass -File .\pulsr.ps1 -install
+```
+
+It adds the full path of the repository folder to `HKCU\Environment\Path`
+(leaving every existing entry alone, and doing nothing if the folder is
+already there), then broadcasts the environment change. **Open a new terminal**
+and start it with just:
+
+```powershell
+pulsr
+pulsr -full -theme nord
+pulsr -testtone
+```
+
+Notes:
+
+- Until you open a new terminal, you can refresh the current PowerShell window
+  with `$env:Path += ';C:\path\to\pulsr'` (the installer prints the exact line),
+  or just keep using `.\pulsr.cmd` / `.\pulsr.ps1`.
+- The PATH entry points at the repository folder, so keep the folder where it
+  is (or run `-install` again after moving it).
+- To undo it:
+
+```powershell
+.\pulsr.cmd -uninstall
+```
+
+- In PowerShell, `pulsr` resolves to `pulsr.ps1` (or `pulsr.cmd` in cmd.exe).
+  If your execution policy blocks local scripts, either run `pulsr.cmd` or use
+  the `-ExecutionPolicy Bypass` form shown above.
+
+### Doing it by hand (without `-install`)
+
+1. Press `Win` and type "environment variables", open **Edit environment
+   variables for your account** (or "Edit the system environment variables" ->
+   **Environment Variables...**).
+2. Under **User variables** select `Path` -> **Edit** -> **New** and paste the
+   full path of the pulsr folder (the one containing `pulsr.cmd`).
+3. Click OK on all dialogs, open a new terminal and run `pulsr`.
+
+Or in PowerShell:
+
+```powershell
+[Environment]::SetEnvironmentVariable(
+  'Path',
+  [Environment]::GetEnvironmentVariable('Path', 'User') + ';C:\full\path\to\pulsr',
+  'User')
+```
+
+(open a new terminal afterwards).
+
 ## Options
 
 ```
@@ -76,6 +137,9 @@ Play some music and watch the ridge. Press `Q` to quit.
 -curve N      fade shape: 1 is even, above 1 dims sooner (0.75)
 -seconds N    quit after N seconds
 -stats        on quitting, print what the capture heard and frame timings
+-install      add this folder to your user PATH so `pulsr` starts it from
+              any new terminal
+-uninstall    remove this folder from your user PATH again
 ```
 
 ## Keys
