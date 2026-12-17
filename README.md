@@ -1,79 +1,122 @@
-# pulsr
+# pulsr (PowerShell port for Windows)
 
-<img width="970" height="639" alt="pulsr-loop" src="https://github.com/user-attachments/assets/d93610ef-6ae7-4d9c-a191-7de5c0c6db95" />
+A terminal ridge visualiser for whatever your computer is playing. This is a
+Windows port of [1337raspberry/pulsr](https://github.com/1337raspberry/pulsr)
+(originally Rust for macOS and Linux), rewritten as a PowerShell script with an
+embedded C# audio/render engine.
 
+![mode](https://img.shields.io/badge/platform-Windows%2010%2F11-blue) ![shell](https://img.shields.io/badge/shell-Windows%20PowerShell%205.1-5391FE)
 
-it makes squiggly pulsar lines out of whatever your computer is playing. in your terminal.
+## How it works here
 
-its very responsive and fun to look at if you enjoy jingly keys and bouncing visualisers as i do. it has many standard community colour schemes built in and it supports custom ones too. it supports standard braille or ASCII characters to work in every terminal i've tested so far, and it also supports octant rendering on modern terminals for a smooth line
+- **`pulsr.ps1`** - the PowerShell program: command line, settings, themes,
+  key handling, state and the paint loop.
+- **`src/Pulsr.Engine.cs`** - compiled at run time with `Add-Type` (C# 5, so it
+  runs on the built-in Windows PowerShell 5.1). It captures system audio with
+  WASAPI loopback from the default playback device, runs the same 64-band
+  stereo filter bank, level mapper, spectrum ring, ridge state and layout as
+  the original, and rasterises the terminal output.
+- **`src/Pulsr.Themes.ps1`** - the 24 built-in colour themes and theme files.
+- **`src/Pulsr.Config.ps1`** - settings, saved state and custom theme loading.
 
-written in rust. macos (apple silicon, 14.2+) and linux (pulseaudio or pipewire).
+No Rust toolchain, no WSL and no external modules are needed.
 
-inspired by the visualiser in [plexamp](https://www.plex.tv/en-gb/plexamp/) and the higher fidelity version of this i put together in my other project [ramus](https://github.com/1337raspberry/ramus)
+## Requirements
 
-## get it
+- Windows 10 or 11 with Windows PowerShell 5.1 (included in Windows).
+- Windows Terminal is recommended: it draws the Braille and octant characters
+  and true-colour output well and keeps up with 60 fps.
+- An active default audio output device. pulsr captures whatever that device
+  is playing (Spotify, a browser, a game, anything).
 
-```sh
-brew install 1337raspberry/tap/pulsr
+## Run
+
+```powershell
+# clone your fork
+git clone https://github.com/dodry-question/pulsr.git
+cd pulsr
+
+# run it
+powershell -NoProfile -ExecutionPolicy Bypass -File .\pulsr.ps1
 ```
 
-or grab a build from releases and put it in your path somewhere (on macos stick with brew, a build downloaded in a browser gets blocked by gatekeeper). or `cargo build --release` if you are like that.
+or double-click / run `pulsr.cmd` from the repository folder.
 
-## use it
+Play some music and watch the ridge. Press `Q` to quit.
 
-```sh
-pulsr
+```powershell
+# try it without any sound playing
+.\pulsr.cmd -testtone -full -theme nord
+
+# print capture and frame statistics on exit
+.\pulsr.cmd -stats -seconds 10
 ```
 
-play some music. `q` to quit. `pulsr -help` for the rest
+## Options
 
-on macos your terminal will ask for audio capture permission the first time. say yes or enjoy a flat line that does nothing. if you miss this then go to system settings > privacy etc and make sure your terminal has audio recording privs
+```
+-full         take the whole screen, and give it back on quitting
+-rising       the front row rises from below the bottom edge
+-settle       in silence the rows settle and stop instead of scrolling on
+-theme NAME   terminal (default) or one of: greyscale, catppuccin-macchiato,
+              catppuccin-mocha, catppuccin-frappe, catppuccin-latte, dracula,
+              nord, nordic, gruvbox, gruvbox-hard, solarized-dark,
+              solarized-light, tokyo-night, tokyo-storm, gotham, rose-pine,
+              rose-pine-moon, rose-pine-dawn, everforest, kanagawa,
+              kanagawa-dragon, one-dark, ayu, ayu-mirage
+-gradient NAME  which gradient of the theme colours the lines
+-mode MODE    octant, braille (default), static, line
+-testtone     analyse a synthetic signal instead of system audio
+-fps N        frames a second (60 by default)
+-lines N      terminal lines to draw in when not full screen
+-pitch N      dots between rows in octant and braille (5 by default)
+-ascii-pitch N  the same for static and line (10 by default)
+-height N     how far up the lines the stack reaches, percent (90)
+-fade N       how far the rows fade toward the back, percent (80)
+-curve N      fade shape: 1 is even, above 1 dims sooner (0.75)
+-seconds N    quit after N seconds
+-stats        on quitting, print what the capture heard and frame timings
+```
 
-some other hotkeys to play around with:
+## Keys
 
-f - toggle "fullscreen" eg hide your command prompt
+| Key | Action |
+| --- | --- |
+| `Q` | quit |
+| `F` | full screen on/off |
+| `T` | next theme |
+| `G` | next gradient |
+| `M` | next character mode (octant, braille, static, line) |
+| `R` | front row rises from below the edge / stands on it |
+| `S` | rows settle in silence / scroll on |
+| `[` `]` | fewer / more dots between rows |
+| `-` `+` | lower / raise frames per second |
+| `,` `.` | lower / raise the height of the stack |
+| `;` `'` | fade amount |
+| `9` `0` | fade curve |
 
-m - toggle mode (octant/braille/ascii flat/ascii static) (static isn't a good name for that i am realising, i mean static as in, TV static. o h well)
+## Settings and themes
 
-t - cycle theme
+pulsr reads its settings from `%APPDATA%\pulsr\config` (or
+`$env:PULSR_CONFIG_DIR`, `$env:XDG_CONFIG_HOME\pulsr`, `~\.config\pulsr`).
+The format is the same as the original:
 
-g - cycle gradient colours
+```
+theme = nord
+gradient = aurora
+mode = braille
+full = true
+fps = 60
+pitch = 5
+height = 90
+fade = 80
+curve = 0.75
+```
 
-r - toggle rising mode (no static bottom line)
+What the keys last chose is written to `state` beside it on quitting and
+restored on the next run; an explicit command-line option wins over both.
 
-s - toggle settle mode (no music playing = motion stops)
-
--/+ - change fps
-
-,/. - change height
-
-[/] - change row spacing
-
-;/' - change the fade amount
-
-9/0 - fade curve/intensity
-
-also try changing your terminal font size, shrink it down enough and its just a dang line isn't that cool? thats just text doing that.
-
-<img width="1144" height="660" alt="Screenshot 2026-11-19 at 11 57 19" src="https://github.com/user-attachments/assets/97b1799b-cbd6-4342-839d-6e3cd3de6728" />
-
-## configure it
-
-settings live in `~/.config/pulsr/` (or `$XDG_CONFIG_HOME/pulsr/`):
-
-- `config` - your settings, one `key = value` per line, e.g. `theme = nord`.
-  keys: theme, gradient, mode, full, rising, settle, fps, lines, pitch,
-  ascii-pitch, height, fade, curve.
-- `state` - written by pulsr on quitting: whatever the keys last chose.
-- `themes/` - your own themes, one file each.
-
-whichever of `config` and `state` was written last wins so you can control and define stuff from external theme files, or interactive choices stay as they most recently were, whatever youre into
-
-command line option always beats both tho
-
-## themes
-
-`themes/NAME.theme` adds a theme called NAME:
+Custom themes go in `themes\NAME.theme` in the same folder:
 
 ```
 background = #0b1410
@@ -81,40 +124,22 @@ text = #c8d6c0
 gradient atomic = #1f6f4a #39d98a #b8fff0
 ```
 
-all lines are optional. Leave out `background` to keep the terminal's own one
+Theme files written while pulsr is running are picked up within a second.
+Each theme always has a flat `text` gradient; `terminal` uses the terminal's
+own background and text colour.
 
-a gradient takes one to three colours, flat rows first, peaks last, and a theme can have several. Pick it with `-theme NAME` when invoking, `theme = NAME` in `config`, or just cycle to it with the T key.
+## Differences from the original Rust version
 
-theme name is a single word and cant be 'terminal', if you call it the same as a built in theme, it will override that one.
+- System audio is captured with WASAPI loopback on Windows (default playback
+  device) instead of Core Audio / PulseAudio.
+- The terminal colour queries (OSC 10/11/4) are not implemented on Windows, so
+  the `terminal` theme uses white text on the terminal background and its
+  `palette` gradient is flat.
+- Everything else - options, defaults, filter-bank maths, level mapping, ridge
+  layout/easing, themes, settings file format, keys and status messages -
+  follows the original.
 
-theme files with a mistake are skipped, if your theme isnt working, quit and check the messages, it'll tell you what line is broken
+## Credits and licence
 
-## live colours
-
-pulsr follows colour changes as it runs, within a second:
-
-- a theme file that is rewritten is read again if you wanna live tweak your theme
-- the `terminal` theme follows the terminal's own colours, the text gradient (default) is just your text colour and the `palette` gradient (G key) is built from the terminal's palette.
-
-so with pywal or wallust, the `terminal` theme just works and stays up to date, for more control, have the tool write a theme file. a wallust template:
-
-```
-background = {{background}}
-text = {{foreground}}
-gradient wal = {{color4}} {{color5}} {{color6}}
-```
-
-and then in `wallust.toml`:
-
-```
-[templates]
-pulsr = { template = "pulsr.theme", target = "~/.config/pulsr/themes/wal.theme" }
-```
-
-for pywal, the same template with single braces (`{background}`,
-`{color4}`), linked from `~/.cache/wal/` into `themes/`.
-
-
-## license
-
-mit
+Based on [pulsr](https://github.com/1337raspberry/pulsr) by 1337raspberry,
+MIT licence. This fork is also MIT licensed; see `LICENSE`.
